@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.Mpris
 import Quickshell.Widgets
+import "components"
 
 PanelWindow {
     id: dockWin
@@ -28,24 +29,36 @@ PanelWindow {
     readonly property bool isAura: styleId === "aura"
     readonly property bool isArchbar: styleId === "archbar"
 
+    // Proportions & Geometry
     readonly property int iconBase: Math.max(32, Math.min(60, Store.dockIconSize))
-    readonly property real peakScale: Store.dockMagnify ? Math.max(1.0, Math.min(1.7, Store.dockMagScale / 100.0)) : 1.0
-    readonly property int padMain: isMinimal ? 6 : (isTaskbar ? 8 : (isAura ? 11 : (isMacos ? 10 : 9)))
-    readonly property int iconGap: isMinimal ? 4 : (isAura ? 8 : (isMacos ? 7 : 6))
-    readonly property int barThickness: Math.round(iconBase + padMain * 2 + (isCyber ? 6 : 4))
+    readonly property real peakScale: Store.dockMagnify ? Math.max(1.0, Math.min(1.68, Store.dockMagScale / 100.0)) : 1.0
+    readonly property int padMain: isMinimal ? 6 : (isTaskbar ? 8 : (isAura ? 12 : (isMacos ? 10 : 9)))
+    readonly property int iconGap: isMinimal ? 5 : (isAura ? 9 : (isMacos ? 8 : 7))
+    readonly property int crownSize: Math.max(38, Math.round(iconBase * 1.04))
+    readonly property int barThickness: Math.round(Math.max(iconBase, crownSize) + padMain * 2 + (isCyber ? 6 : 2))
     readonly property int edgeMargin: isTaskbar ? 0 : Math.max(0, Store.dockMargin)
-    readonly property int cornerRadius: isTaskbar ? 0 : (isAura ? Math.round(barThickness / 2) : Math.max(0, Store.dockRadius))
-    readonly property real bgAlpha: Math.max(0.25, Math.min(0.98, Store.dockOpacity / 100.0))
-    readonly property color shellBg: isAura
-        ? Colors.alpha(Colors.surfaceContainer, bgAlpha)
-        : Colors.alpha(Colors.surfaceContainerLowest, bgAlpha)
-    readonly property color shellBorder: isCyber
-        ? Colors.alpha(Colors.primary, 0.75)
-        : (isAura ? Colors.alpha(Colors.primary, 0.45)
-            : (isMacos ? Colors.alpha(Colors.m3onSurface, 0.22)
-                : (isMinimal ? Colors.glassBorderSubtle : Colors.glassBorder)))
+    readonly property int cornerRadius: isTaskbar ? 0 : (isAura ? Math.round(barThickness / 2) : (isCyber ? Math.min(10, Store.dockRadius) : Math.max(0, Store.dockRadius)))
+    readonly property real bgAlpha: Math.max(0.28, Math.min(0.98, Store.dockOpacity / 100.0))
 
-    readonly property int windowExtent: Math.round(iconBase * Math.max(1.35, peakScale) + edgeMargin + 160)
+    // Smoked Obsidian Couture Surface Tokens
+    readonly property color obsidianTop: Colors.isLight
+        ? Colors.alpha("#fafbfe", bgAlpha)
+        : Colors.alpha(Colors.mix("#181C26", Colors.surfaceContainer, 0.45), Math.min(0.98, bgAlpha + 0.08))
+    readonly property color obsidianBot: Colors.isLight
+        ? Colors.alpha("#eceff7", bgAlpha)
+        : Colors.alpha(Colors.mix("#090B10", Colors.surfaceContainerLowest, 0.55), Math.min(0.98, bgAlpha + 0.14))
+    readonly property color shellBorder: isCyber
+        ? Colors.alpha(Colors.primary, 0.78)
+        : (isAura
+            ? Colors.alpha(Colors.primary, 0.52)
+            : (isMacos
+                ? Colors.alpha(Colors.m3onSurface, 0.24)
+                : (isMinimal ? Colors.glassBorderSubtle : Colors.glassBorder)))
+    readonly property color goldRim: Qt.rgba(1.0, 0.84, 0.28, 0.85)
+    readonly property color goldRimSoft: Qt.rgba(0.96, 0.78, 0.22, 0.48)
+    readonly property color goldGlow: Qt.rgba(1.0, 0.82, 0.20, 0.20)
+
+    readonly property int windowExtent: Math.round(iconBase * Math.max(1.40, peakScale) + edgeMargin + 170)
 
     anchors {
         bottom: isBottom || isVertical
@@ -57,32 +70,29 @@ PanelWindow {
     implicitHeight: isVertical ? 0 : windowExtent
     implicitWidth: isVertical ? windowExtent : 0
     color: "transparent"
-    visible: Store.dockEnabled
+    visible: Store.dockEnabled && !Store.dockScreenshotHidden
 
     WlrLayershell.namespace: "vela-dock"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    // Smart autohide ignores exclusion zone so windows and games have 100% full screen
     exclusionMode: (visMode === "always" && !hasFullscreen) ? ExclusionMode.Normal : ExclusionMode.Ignore
     exclusiveZone: (visMode === "always" && !hasFullscreen) ? Math.round(barThickness + edgeMargin) : 0
 
-    // Input mask: only visible dock shell + edge reveal strip + open context menu accept pointer clicks
     mask: Region {
         item: dockWin.isRevealed ? dockInteractiveBounds : edgeSensor
         Region { item: edgeSensor }
         Region { item: ctxMenuMaskItem }
     }
 
-    // =================================================================
-    // INTELLIHIDE / GAME DODGE / SMART AUTOHIDE ENGINE
-    // =================================================================
+    // Reveal & Pointer State
     property bool edgeHovered: false
     property bool dockHovered: false
     property bool menuHovered: false
     property bool revealSticky: false
 
     readonly property bool hasFullscreen: Hyprland.focusedWorkspace?.hasFullscreen ?? false
+    readonly property int activeWsId: Hyprland.focusedWorkspace?.id ?? 1
     readonly property bool workspaceOccupied: {
         const ws = Hyprland.focusedWorkspace
         if (!ws) return false
@@ -98,20 +108,20 @@ PanelWindow {
         if (hasFullscreen) return false
         if (visMode === "always") return true
         if (visMode === "smart") return !workspaceOccupied
-        return false // autohide
+        return false
     }
 
     property real revealAnim: isRevealed ? 1.0 : 0.0
     Behavior on revealAnim {
         NumberAnimation {
-            duration: dockWin.isRevealed ? 240 : 190
+            duration: dockWin.isRevealed ? 250 : 190
             easing.type: dockWin.isRevealed ? Easing.OutQuint : Easing.InCubic
         }
     }
 
     Timer {
         id: hideGraceTimer
-        interval: 420
+        interval: 460
         repeat: false
         onTriggered: {
             if (!dockWin.edgeHovered && !dockWin.dockHovered && !dockWin.menuHovered && !dockWin.ctxOpen) {
@@ -131,7 +141,7 @@ PanelWindow {
         }
     }
 
-    // Live Clock & Media
+    // Live Clock for Island & Taskbar
     property string dockClock: Qt.formatDateTime(new Date(), "HH:mm")
     Timer {
         interval: 10000
@@ -140,6 +150,7 @@ PanelWindow {
         onTriggered: dockWin.dockClock = Qt.formatDateTime(new Date(), "HH:mm")
     }
 
+    // MPRIS Media State
     readonly property var activePlayer: {
         const players = Mpris.players.values
         if (!players || players.length === 0) return null
@@ -150,15 +161,16 @@ PanelWindow {
     }
     readonly property bool isMediaPlaying: activePlayer !== null && activePlayer.playbackState === MprisPlaybackState.Playing
 
-    // Continuous Gaussian wave magnification tracker
+    // Hover & Tooltip State
     property bool stripHovered: false
     property real hoverAxisPos: -1000
     property int hoveredAppIdx: -1
     property string hoveredLabel: ""
     property string hoveredSublabel: ""
+    property bool hoveredRunning: false
     property real hoveredCenterAxis: 0
 
-    // Right-click context menu state
+    // Context Menu State
     property bool ctxOpen: false
     property var ctxApp: null
     property real ctxAnchorAxis: 0
@@ -176,7 +188,21 @@ PanelWindow {
         scheduleHideGrace()
     }
 
-    // Smart app discovery & merger
+    function setTooltip(centerAxis, label, sublabel, isRunning) {
+        hoveredLabel = label
+        hoveredSublabel = sublabel
+        hoveredRunning = isRunning
+        hoveredCenterAxis = centerAxis
+    }
+
+    function clearTooltipIfMatches(label) {
+        if (hoveredLabel === label) {
+            hoveredLabel = ""
+            hoveredSublabel = ""
+            hoveredRunning = false
+        }
+    }
+
     function normKey(raw) {
         if (!raw) return ""
         let s = String(raw).trim().toLowerCase()
@@ -356,8 +382,7 @@ PanelWindow {
                         break
                     }
                 }
-                const nextTl = tls[(curIdx + 1) % tls.length]
-                nextTl.activate()
+                tls[(curIdx + 1) % tls.length].activate()
             }
         } else {
             Store.recordAppLaunch(app.appId)
@@ -365,20 +390,209 @@ PanelWindow {
         }
     }
 
-    // =================================================================
-    // INLINE COMPONENTS (Direct children of PanelWindow)
-    // =================================================================
+    // =========================================================================
+    // REUSABLE OBSIDIAN COUTURE SHELL FRAME (All Floating Pods & Capsules)
+    // =========================================================================
+    component ObsidianShellFrame: Item {
+        id: sf
+        property int frameRadius: dockWin.cornerRadius
+        property bool auraRing: dockWin.isAura
+        property bool cyberTrim: dockWin.isCyber
+        property bool prismTrim: dockWin.isPrism
+        property bool innerBevel: dockWin.isMacos
 
-    // 2. REUSABLE UTILITY ICON BUTTON
+        // Floating ambient elevation shadow halo
+        Rectangle {
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: dockWin.isBottom ? 4 : 0
+            width: parent.width + 6
+            height: parent.height + 6
+            radius: sf.frameRadius + 3
+            color: sf.auraRing ? Colors.alpha(Colors.primary, 0.14) : Colors.alpha("#000000", 0.34)
+        }
+
+        // Smoked Obsidian multi-stop frosted shell
+        Rectangle {
+            id: mainPlate
+            anchors.fill: parent
+            radius: sf.frameRadius
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: dockWin.obsidianTop }
+                GradientStop { position: 1.0; color: dockWin.obsidianBot }
+            }
+            border.width: 1
+            border.color: dockWin.shellBorder
+
+            Behavior on radius { NumberAnimation { duration: 200; easing.type: Easing.OutQuint } }
+            Behavior on border.color { ColorAnimation { duration: 180 } }
+
+            // Specular Platinum + Subtle Gold Top Catchlight
+            Rectangle {
+                visible: !dockWin.isVertical && !sf.cyberTrim && parent.width > sf.frameRadius * 2
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.max(24, parent.width - sf.frameRadius * 1.6)
+                height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.25; color: sf.prismTrim ? dockWin.goldRimSoft : Colors.specularTop }
+                    GradientStop { position: 0.50; color: Colors.specularTop }
+                    GradientStop { position: 0.75; color: sf.prismTrim ? Colors.alpha(Colors.primary, 0.65) : Colors.specularTop }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
+
+            // Liquid Glass Inner Bevel (macOS Liquid & Aura)
+            Rectangle {
+                visible: sf.innerBevel || sf.auraRing
+                anchors.fill: parent
+                anchors.margins: 1
+                radius: Math.max(0, parent.radius - 1)
+                color: "transparent"
+                border.width: 1
+                border.color: sf.auraRing ? Colors.alpha(Colors.primary, 0.18) : Qt.rgba(1, 1, 1, 0.09)
+            }
+
+            // Cyber HUD Laser Edge + Chamfer Corner Ticks
+            Rectangle {
+                visible: sf.cyberTrim
+                anchors.bottom: dockWin.isBottom ? parent.bottom : undefined
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                height: 2
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: dockWin.goldRim }
+                    GradientStop { position: 0.5; color: Colors.primary }
+                    GradientStop { position: 1.0; color: dockWin.goldRim }
+                }
+            }
+
+            Repeater {
+                model: sf.cyberTrim ? 4 : 0
+                delegate: Rectangle {
+                    required property int index
+                    readonly property bool isRight: index % 2 === 1
+                    readonly property bool isBot: index >= 2
+                    width: 8
+                    height: 2
+                    color: dockWin.goldRim
+                    anchors.left: !isRight ? parent.left : undefined
+                    anchors.right: isRight ? parent.right : undefined
+                    anchors.top: !isBot ? parent.top : undefined
+                    anchors.bottom: isBot ? parent.bottom : undefined
+                    anchors.margins: 3
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // HERO 24K GOLD CADUCEUS LAUNCHER CROWN
+    // =========================================================================
+    component CaduceusCrownBtn: Item {
+        id: crown
+        property bool labeled: false
+        property string tipText: "App Launcher (Super+Space)"
+
+        readonly property int sz: dockWin.crownSize
+        readonly property int pillW: labeled ? (sz + 46) : sz
+        implicitWidth: pillW
+        implicitHeight: sz
+
+        readonly property bool isHovered: crownMouse.containsMouse
+        readonly property bool isActive: Store.launcherOpen
+
+        // Warm 24K Gold Ambient Aura
+        Rectangle {
+            anchors.centerIn: parent
+            width: crown.pillW + (crown.isHovered || crown.isActive ? 10 : 4)
+            height: crown.sz + (crown.isHovered || crown.isActive ? 10 : 4)
+            radius: dockWin.isCyber ? 10 : Math.round(height / 2)
+            color: crown.isActive
+                ? Qt.rgba(1.0, 0.84, 0.24, 0.28)
+                : (crown.isHovered ? Qt.rgba(1.0, 0.84, 0.24, 0.20) : Qt.rgba(1.0, 0.82, 0.20, 0.08))
+            Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutQuint } }
+            Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutQuint } }
+            Behavior on color { ColorAnimation { duration: 180 } }
+        }
+
+        // Obsidian Gold Medallion Plate
+        Rectangle {
+            id: crownBody
+            anchors.centerIn: parent
+            width: crown.pillW
+            height: crown.sz
+            radius: dockWin.isCyber ? 8 : Math.round(crown.sz / 2)
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: crown.isActive ? "#2B2210" : (crown.isHovered ? "#211E17" : "#151821") }
+                GradientStop { position: 1.0; color: "#090B10" }
+            }
+            border.width: 1
+            border.color: (crown.isActive || crown.isHovered) ? dockWin.goldRim : dockWin.goldRimSoft
+            scale: crownMouse.pressed ? 0.92 : (crown.isHovered ? 1.12 : 1.0)
+            transform: Translate {
+                y: dockWin.isBottom && crown.isHovered ? -5 : 0
+                x: dockWin.isLeft && crown.isHovered ? 4 : (dockWin.isRight && crown.isHovered ? -4 : 0)
+            }
+
+            Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutBack } }
+            Behavior on border.color { ColorAnimation { duration: 160 } }
+
+            Row {
+                anchors.centerIn: parent
+                spacing: 6
+
+                CaduceusLogo {
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: Math.max(28, Math.round(crown.sz * 0.84))
+                }
+
+                Text {
+                    visible: crown.labeled
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Apps"
+                    font.family: "Inter"
+                    font.pixelSize: 11
+                    font.weight: Font.Bold
+                    color: "#FFE57F"
+                }
+            }
+        }
+
+        MouseArea {
+            id: crownMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onEntered: {
+                dockWin.dockHovered = true
+                dockWin.touchHover()
+                dockWin.stripHovered = true
+                const pt = crown.mapToItem(dockWin.contentItem, crown.width / 2, crown.height / 2)
+                dockWin.setTooltip(dockWin.isVertical ? pt.y : pt.x, crown.tipText, "Vela Spotlight · Super + Space", crown.isActive)
+            }
+            onExited: dockWin.clearTooltipIfMatches(crown.tipText)
+            onClicked: Store.toggleLauncher()
+        }
+    }
+
+    // =========================================================================
+    // REFINED OBSIDIAN UTILITY POD BUTTONS (Wallpaper, Media, Studio)
+    // =========================================================================
     component DockUtilBtn: Item {
         id: ubtn
         property string iconText: ""
         property string tipText: ""
+        property string subTip: ""
         property bool activeState: false
         property color accentColor: Colors.primary
         signal triggered(var mouse)
 
-        readonly property int tileSz: Math.max(30, Math.round(dockWin.iconBase * 0.86))
+        readonly property int tileSz: Math.max(32, Math.round(dockWin.iconBase * 0.84))
         implicitWidth: tileSz
         implicitHeight: tileSz
 
@@ -388,21 +602,34 @@ PanelWindow {
             height: ubtn.tileSz
             radius: dockWin.isCyber ? 8 : Math.round(ubtn.tileSz * 0.34)
             color: ubtn.activeState
-                ? ubtn.accentColor
-                : (uHover.containsMouse ? Colors.alpha(ubtn.accentColor, 0.22) : Colors.glassHighlight)
-            border.width: ubtn.activeState || uHover.containsMouse ? 1 : (dockWin.isCyber ? 1 : 0)
-            border.color: ubtn.activeState || uHover.containsMouse ? ubtn.accentColor : Colors.glassBorderSubtle
-            scale: uHover.pressed ? 0.90 : (uHover.containsMouse ? 1.08 : 1.0)
+                ? Colors.alpha(ubtn.accentColor, 0.24)
+                : (uHover.containsMouse ? Colors.glassCardHover : Colors.glassCard)
+            border.width: 1
+            border.color: ubtn.activeState || uHover.containsMouse
+                ? Colors.alpha(ubtn.accentColor, 0.78)
+                : Colors.glassBorderSubtle
+            scale: uHover.pressed ? 0.90 : (uHover.containsMouse ? 1.09 : 1.0)
 
             Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutQuint } }
             Behavior on color { ColorAnimation { duration: 150 } }
+            Behavior on border.color { ColorAnimation { duration: 150 } }
 
-            Text {
+            // Subtle top specular hairline on utility tile
+            Rectangle {
+                visible: !dockWin.isCyber
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.max(10, parent.width - 12)
+                height: 1
+                color: Colors.specularTop
+                opacity: uHover.containsMouse ? 0.9 : 0.45
+            }
+
+            NerdIcon {
                 anchors.centerIn: parent
-                text: ubtn.iconText
-                font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: Math.max(13, Math.round(ubtn.tileSz * 0.44))
-                color: ubtn.activeState ? Colors.m3onPrimary : (uHover.containsMouse ? ubtn.accentColor : Colors.m3onSurface)
+                glyph: ubtn.iconText
+                size: Math.max(14, Math.round(ubtn.tileSz * 0.45))
+                tint: ubtn.activeState || uHover.containsMouse ? ubtn.accentColor : Colors.m3onSurface
             }
         }
 
@@ -416,21 +643,17 @@ PanelWindow {
                 dockWin.dockHovered = true
                 dockWin.touchHover()
                 dockWin.stripHovered = true
-                dockWin.hoveredLabel = ubtn.tipText
-                dockWin.hoveredSublabel = ""
                 const pt = ubtn.mapToItem(dockWin.contentItem, ubtn.width / 2, ubtn.height / 2)
-                dockWin.hoveredCenterAxis = dockWin.isVertical ? pt.y : pt.x
+                dockWin.setTooltip(dockWin.isVertical ? pt.y : pt.x, ubtn.tipText, ubtn.subTip, ubtn.activeState)
             }
-            onExited: {
-                if (dockWin.hoveredLabel === ubtn.tipText) {
-                    dockWin.hoveredLabel = ""
-                }
-            }
+            onExited: dockWin.clearTooltipIfMatches(ubtn.tipText)
             onClicked: mouse => ubtn.triggered(mouse)
         }
     }
 
-    // 3. RUNNING INDICATOR (PILL, DOT, BAR, GLOW, RING)
+    // =========================================================================
+    // CRISP RUNNING INDICATOR (Pill / Dot / Laser Bar / Glow / Ring)
+    // =========================================================================
     component RunningIndicator: Item {
         id: rInd
         property bool running: false
@@ -438,16 +661,16 @@ PanelWindow {
         property int winCount: 0
 
         visible: running && dockWin.indStyle !== "glow" && dockWin.indStyle !== "ring"
-        width: dockWin.isVertical ? 5 : (dockWin.indStyle === "dot" ? (winCount > 1 ? 14 : 6) : (active ? 20 : 10))
-        height: dockWin.isVertical ? (dockWin.indStyle === "dot" ? (winCount > 1 ? 14 : 6) : (active ? 20 : 10)) : 4
+        width: dockWin.isVertical ? 6 : (dockWin.indStyle === "dot" ? (winCount > 1 ? 16 : 6) : (active ? 22 : 10))
+        height: dockWin.isVertical ? (dockWin.indStyle === "dot" ? (winCount > 1 ? 16 : 6) : (active ? 22 : 10)) : 5
 
         Rectangle {
             visible: dockWin.indStyle === "pill" || dockWin.indStyle === "bar"
             anchors.centerIn: parent
-            width: dockWin.isVertical ? (dockWin.indStyle === "bar" ? 3 : 4) : (rInd.active ? (dockWin.indStyle === "bar" ? 22 : 18) : 8)
-            height: dockWin.isVertical ? (rInd.active ? (dockWin.indStyle === "bar" ? 22 : 18) : 8) : (dockWin.indStyle === "bar" ? 3 : 4)
-            radius: dockWin.indStyle === "bar" ? 1.5 : 2
-            color: rInd.active ? Colors.primary : Colors.alpha(Colors.m3onSurface, 0.55)
+            width: dockWin.isVertical ? (dockWin.indStyle === "bar" ? 3 : 4) : (rInd.active ? (dockWin.indStyle === "bar" ? 22 : 16) : 8)
+            height: dockWin.isVertical ? (rInd.active ? (dockWin.indStyle === "bar" ? 22 : 16) : 8) : (dockWin.indStyle === "bar" ? 2 : 4)
+            radius: dockWin.indStyle === "bar" ? 1 : 2
+            color: rInd.active ? dockWin.goldRim : Colors.alpha(Colors.m3onSurface, 0.52)
 
             Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutQuint } }
             Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuint } }
@@ -468,14 +691,16 @@ PanelWindow {
                 delegate: Rectangle {
                     width: rInd.active ? 5 : 4
                     height: rInd.active ? 5 : 4
-                    radius: 2.5
-                    color: rInd.active ? Colors.primary : Colors.alpha(Colors.m3onSurface, 0.65)
+                    radius: 2
+                    color: rInd.active ? dockWin.goldRim : Colors.alpha(Colors.m3onSurface, 0.65)
                 }
             }
         }
     }
 
-    // 4. APP STRIP WITH GAUSSIAN CONTINUOUS WAVE MAGNIFICATION
+    // =========================================================================
+    // PARABOLIC 144HZ APPLICATION STRIP
+    // =========================================================================
     component AppStrip: Item {
         id: appStripRoot
         implicitWidth: appsGrid.implicitWidth
@@ -506,21 +731,21 @@ PanelWindow {
                         : 1.0
 
                     property real animScale: magFactor
-                    Behavior on animScale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                    Behavior on animScale { NumberAnimation { duration: 105; easing.type: Easing.OutCubic } }
 
                     property real clickBounce: 0
                     SequentialAnimation {
                         id: launchBounceAnim
-                        NumberAnimation { target: appSlot; property: "clickBounce"; to: -12; duration: 130; easing.type: Easing.OutQuad }
+                        NumberAnimation { target: appSlot; property: "clickBounce"; to: -13; duration: 120; easing.type: Easing.OutQuad }
                         NumberAnimation { target: appSlot; property: "clickBounce"; to: 0; duration: 240; easing.type: Easing.OutBounce }
                     }
 
-                    readonly property int effMain: Math.round(dockWin.iconBase * (dockWin.isMacos ? (1.0 + (animScale - 1.0) * 0.72) : (1.0 + (animScale - 1.0) * 0.35)))
+                    readonly property int effMain: Math.round(dockWin.iconBase * (dockWin.isMacos ? (1.0 + (animScale - 1.0) * 0.74) : (1.0 + (animScale - 1.0) * 0.38)))
                     Layout.preferredWidth: dockWin.isVertical ? dockWin.iconBase : effMain
                     Layout.preferredHeight: dockWin.isVertical ? effMain : dockWin.iconBase
                     Layout.alignment: Qt.AlignCenter
 
-                    readonly property real liftPx: (animScale - 1.0) * dockWin.iconBase * (dockWin.isMacos ? 0.58 : 0.34)
+                    readonly property real liftPx: (animScale - 1.0) * dockWin.iconBase * (dockWin.isMacos ? 0.58 : 0.36)
 
                     Item {
                         id: visualTile
@@ -534,30 +759,45 @@ PanelWindow {
                             y: dockWin.isBottom ? -appSlot.liftPx + appSlot.clickBounce : appSlot.clickBounce
                         }
 
+                        // Focused Obsidian Cushion Backing
+                        Rectangle {
+                            visible: modelData.active && dockWin.indStyle !== "glow" && dockWin.indStyle !== "ring"
+                            anchors.centerIn: parent
+                            width: parent.width + 2
+                            height: parent.height + 2
+                            radius: dockWin.isCyber ? 8 : Math.round(width * 0.28)
+                            color: Qt.rgba(1, 1, 1, 0.065)
+                            border.width: 1
+                            border.color: dockWin.isArchbar ? dockWin.goldRimSoft : Colors.glassBorderSubtle
+                        }
+
+                        // Aura Glow Mode
                         Rectangle {
                             visible: modelData.running && dockWin.indStyle === "glow"
                             anchors.centerIn: parent
                             width: parent.width + 10
                             height: parent.height + 10
-                            radius: (width) / 2
-                            color: Colors.alpha(Colors.primary, modelData.active ? 0.35 : 0.16)
+                            radius: Math.round(width / 2)
+                            color: modelData.active ? dockWin.goldGlow : Colors.alpha(Colors.primary, 0.16)
                         }
 
+                        // Precision Focus Ring Mode
                         Rectangle {
                             visible: modelData.running && dockWin.indStyle === "ring"
                             anchors.centerIn: parent
                             width: parent.width + 4
                             height: parent.height + 4
-                            radius: (width) / 2
+                            radius: dockWin.isCyber ? 9 : Math.round(width * 0.32)
                             color: "transparent"
                             border.width: modelData.active ? 2 : 1
-                            border.color: modelData.active ? Colors.primary : Colors.alpha(Colors.primary, 0.45)
+                            border.color: modelData.active ? dockWin.goldRim : Colors.alpha(Colors.primary, 0.45)
                         }
 
+                        // App Icon Artwork or Obsidian Monogram Plate
                         Item {
                             anchors.centerIn: parent
-                            width: Math.round(dockWin.iconBase * 0.82)
-                            height: Math.round(dockWin.iconBase * 0.82)
+                            width: Math.round(dockWin.iconBase * 0.80)
+                            height: Math.round(dockWin.iconBase * 0.80)
 
                             Image {
                                 visible: modelData.iconPath && modelData.iconPath.length > 0
@@ -571,19 +811,18 @@ PanelWindow {
                             Rectangle {
                                 visible: !modelData.iconPath || modelData.iconPath.length === 0
                                 anchors.fill: parent
-                                radius: 10
-                                color: modelData.active ? Colors.primary : Colors.glassHighlight
+                                radius: 11
+                                color: modelData.active ? Colors.accentMedium : Colors.glassCard
                                 border.width: 1
-                                border.color: Colors.glassBorderSubtle
-                            Text {
-                                anchors.centerIn: parent
-                                text: modelData.glyph || "󰣆"
-                                font.family: "JetBrainsMono Nerd Font"
-                                font.pixelSize: Math.round(parent.height * 0.52)
-                                color: modelData.active ? Colors.m3onPrimary : Colors.m3onSurface
+                                border.color: modelData.active ? dockWin.goldRimSoft : Colors.glassBorderSubtle
+                                NerdIcon {
+                                    anchors.centerIn: parent
+                                    glyph: modelData.glyph || "󰣆"
+                                    size: Math.round(parent.height * 0.52)
+                                    tint: modelData.active ? dockWin.goldRim : Colors.m3onSurface
+                                }
                             }
                         }
-                    }
 
                         RunningIndicator {
                             running: modelData.running
@@ -591,31 +830,32 @@ PanelWindow {
                             winCount: modelData.windowCount
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: dockWin.isBottom ? parent.bottom : undefined
-                            anchors.bottomMargin: dockWin.isBottom ? 1 : 0
+                            anchors.bottomMargin: dockWin.isBottom ? -1 : 0
                             anchors.top: !dockWin.isBottom && !dockWin.isVertical ? parent.top : undefined
                             anchors.left: dockWin.isLeft ? parent.left : undefined
                             anchors.right: dockWin.isRight ? parent.right : undefined
                         }
 
+                        // Multi-window count pill
                         Rectangle {
                             visible: modelData.windowCount > 1
                             anchors.top: parent.top
                             anchors.right: parent.right
                             anchors.topMargin: -2
                             anchors.rightMargin: -2
-                            width: 15
-                            height: 15
-                            radius: 7.5
-                            color: Colors.primary
+                            width: 16
+                            height: 16
+                            radius: 8
+                            color: "#11141C"
                             border.width: 1
-                            border.color: Colors.surfaceContainerLowest
+                            border.color: modelData.active ? dockWin.goldRim : Colors.glassBorder
                             Text {
                                 anchors.centerIn: parent
                                 text: String(modelData.windowCount)
                                 font.family: "JetBrainsMono Nerd Font"
-                                font.pixelSize: 8
+                                font.pixelSize: 9
                                 font.bold: true
-                                color: Colors.m3onPrimary
+                                color: modelData.active ? "#FFE57F" : Colors.m3onSurface
                             }
                         }
                     }
@@ -631,20 +871,17 @@ PanelWindow {
                             dockWin.touchHover()
                             dockWin.stripHovered = true
                             dockWin.hoveredAppIdx = index
-                            dockWin.hoveredLabel = modelData.name
-                            dockWin.hoveredSublabel = modelData.activeTitle || (modelData.running ? "Đang chạy" : "")
                             const pt = appSlot.mapToItem(appsGrid, mx, my)
                             dockWin.hoverAxisPos = dockWin.isVertical ? pt.y : pt.x
                             const globalPt = appSlot.mapToItem(dockWin.contentItem, appSlot.width / 2, appSlot.height / 2)
-                            dockWin.hoveredCenterAxis = dockWin.isVertical ? globalPt.y : globalPt.x
+                            const sub = modelData.activeTitle || (modelData.running ? `Đang chạy (${modelData.windowCount})` : "")
+                            dockWin.setTooltip(dockWin.isVertical ? globalPt.y : globalPt.x, modelData.name, sub, modelData.running)
                         }
 
                         onEntered: updateWave(width / 2, height / 2)
                         onPositionChanged: m => updateWave(m.x, m.y)
                         onExited: {
-                            if (dockWin.hoveredAppIdx === index) {
-                                dockWin.hoveredAppIdx = -1
-                            }
+                            if (dockWin.hoveredAppIdx === index) dockWin.hoveredAppIdx = -1
                         }
                         onClicked: mouse => {
                             if (mouse.button === Qt.RightButton) {
@@ -664,47 +901,41 @@ PanelWindow {
         }
     }
 
-    // =================================================================
-    // VISUAL LAYOUT ITEMS
-    // =================================================================
-
-    // Edge sensor for revealing autohidden dock
+    // =========================================================================
+    // EDGE REVEAL SENSOR (8px Responsive Zone)
+    // =========================================================================
     Item {
         id: edgeSensor
         anchors.bottom: dockWin.isBottom || dockWin.isVertical ? parent.bottom : undefined
         anchors.top: dockWin.isVertical ? parent.top : undefined
         anchors.left: dockWin.isBottom || dockWin.isLeft ? parent.left : undefined
         anchors.right: dockWin.isBottom || dockWin.isRight ? parent.right : undefined
-        height: dockWin.isVertical ? parent.height : 6
-        width: dockWin.isVertical ? 6 : parent.width
+        height: dockWin.isVertical ? parent.height : 8
+        width: dockWin.isVertical ? 8 : parent.width
         z: 1
 
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.NoButton
-            onEntered: {
-                dockWin.edgeHovered = true
-                dockWin.touchHover()
-            }
-            onExited: {
-                dockWin.edgeHovered = false
-                dockWin.scheduleHideGrace()
-            }
+            onEntered: { dockWin.edgeHovered = true; dockWin.touchHover() }
+            onExited: { dockWin.edgeHovered = false; dockWin.scheduleHideGrace() }
         }
     }
 
-    // Tooltip Pill
+    // =========================================================================
+    // FLOATING OBSIDIAN TOOLTIP PILL
+    // =========================================================================
     Rectangle {
         id: tooltipPill
         visible: Store.dockShowLabels && dockWin.stripHovered && dockWin.hoveredLabel.length > 0 && !dockWin.ctxOpen && dockWin.revealAnim > 0.7
         z: 40
-        radius: dockWin.isCyber ? 6 : 12
-        color: Colors.alpha(Colors.surfaceContainerLowest, 0.94)
+        radius: dockWin.isCyber ? 8 : 13
+        color: Colors.glassElevated
         border.width: 1
-        border.color: dockWin.isCyber ? Colors.primary : Colors.glassBorder
-        width: Math.min(260, tipCol.implicitWidth + 22)
-        height: tipCol.implicitHeight + 12
+        border.color: dockWin.hoveredRunning ? dockWin.goldRimSoft : (dockWin.isCyber ? Colors.primary : Colors.glassBorder)
+        width: Math.min(280, tipRow.implicitWidth + 24)
+        height: tipRow.implicitHeight + 12
 
         x: {
             if (dockWin.isBottom) {
@@ -718,7 +949,7 @@ PanelWindow {
         }
         y: {
             if (dockWin.isBottom) {
-                const liftExtra = Math.round(dockWin.iconBase * (dockWin.peakScale - 1) * 0.75)
+                const liftExtra = Math.round(dockWin.iconBase * (dockWin.peakScale - 1) * 0.78)
                 return Math.max(6, Math.round(dockWin.height - dockWin.edgeMargin - dockWin.barThickness - liftExtra - height - 16))
             }
             const raw = dockWin.hoveredCenterAxis - height / 2
@@ -730,41 +961,52 @@ PanelWindow {
         Behavior on x { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
         Behavior on y { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
 
-        Column {
-            id: tipCol
+        Row {
+            id: tipRow
             anchors.centerIn: parent
-            spacing: 1
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: dockWin.hoveredLabel
-                font.family: dockWin.isCyber ? "JetBrainsMono Nerd Font" : "Inter"
-                font.pixelSize: 11
-                font.weight: Font.DemiBold
-                color: Colors.m3onSurface
-                elide: Text.ElideRight
-                width: Math.min(implicitWidth, 232)
-                horizontalAlignment: Text.AlignHCenter
+            spacing: 7
+
+            Rectangle {
+                visible: dockWin.hoveredRunning
+                anchors.verticalCenter: parent.verticalCenter
+                width: 6
+                height: 6
+                radius: 3
+                color: dockWin.goldRim
             }
-            Text {
-                visible: dockWin.hoveredSublabel.length > 0
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: dockWin.hoveredSublabel
-                font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: 9
-                color: Colors.primary
-                elide: Text.ElideRight
-                width: Math.min(implicitWidth, 232)
-                horizontalAlignment: Text.AlignHCenter
+
+            Column {
+                spacing: 1
+                Text {
+                    text: dockWin.hoveredLabel
+                    font.family: dockWin.isCyber ? "JetBrainsMono Nerd Font" : "Inter"
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                    color: Colors.m3onSurface
+                    elide: Text.ElideRight
+                    width: Math.min(implicitWidth, 232)
+                }
+                Text {
+                    visible: dockWin.hoveredSublabel.length > 0
+                    text: dockWin.hoveredSublabel
+                    font.family: "JetBrainsMono Nerd Font"
+                    font.pixelSize: 9
+                    color: dockWin.hoveredRunning ? "#FFE57F" : Colors.m3onSurfaceVariant
+                    elide: Text.ElideRight
+                    width: Math.min(implicitWidth, 232)
+                }
             }
         }
     }
 
-    // Context Menu Mask Item
+    // =========================================================================
+    // OBSIDIAN APP CONTEXT MENU
+    // =========================================================================
     Item {
         id: ctxMenuMaskItem
         z: 50
-        width: dockWin.ctxOpen ? (ctxCol.implicitWidth + 24) : 0
-        height: dockWin.ctxOpen ? (ctxCol.implicitHeight + 18) : 0
+        width: dockWin.ctxOpen ? Math.max(200, ctxCol.implicitWidth + 24) : 0
+        height: dockWin.ctxOpen ? (ctxCol.implicitHeight + 20) : 0
         x: {
             if (!dockWin.ctxOpen) return 0
             if (dockWin.isBottom) {
@@ -787,9 +1029,9 @@ PanelWindow {
             anchors.fill: parent
             visible: dockWin.ctxOpen
             radius: dockWin.isCyber ? 10 : 18
-            color: Colors.alpha(Colors.surfaceContainerLowest, 0.94)
+            color: Colors.glassElevated
             border.width: 1
-            border.color: Colors.glassBorder
+            border.color: dockWin.goldRimSoft
 
             MouseArea {
                 anchors.fill: parent
@@ -804,25 +1046,53 @@ PanelWindow {
                 anchors.margins: 10
                 spacing: 4
 
-                Text {
-                    text: dockWin.ctxApp ? dockWin.ctxApp.name : ""
-                    font.family: "Inter"
-                    font.pixelSize: 11
-                    font.bold: true
-                    color: Colors.m3onSurface
+                RowLayout {
                     Layout.fillWidth: true
-                    elide: Text.ElideRight
+                    spacing: 8
+                    Text {
+                        text: dockWin.ctxApp ? dockWin.ctxApp.name : ""
+                        font.family: "Inter"
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: Colors.m3onSurface
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        visible: dockWin.ctxApp !== null && dockWin.ctxApp.running
+                        text: dockWin.ctxApp ? `${dockWin.ctxApp.windowCount} cửa sổ` : ""
+                        font.family: "JetBrainsMono Nerd Font"
+                        font.pixelSize: 9
+                        color: "#FFE57F"
+                    }
                 }
 
                 Rectangle { Layout.fillWidth: true; height: 1; color: Colors.glassBorderSubtle }
 
-                // Action: Pin / Unpin
+                // Open New Window
                 Rectangle {
                     Layout.fillWidth: true; height: 28; radius: 10
-                    color: actPinHover.containsMouse ? Colors.alpha(Colors.primary, 0.22) : "transparent"
+                    color: actNewHover.containsMouse ? Colors.accentSoft : "transparent"
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 8
-                        Text { text: dockWin.ctxApp && dockWin.ctxApp.pinned ? "󰤱" : "󰤰"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; color: Colors.primary }
+                        NerdIcon { glyph: "󰏌"; size: 12; tint: dockWin.goldRim }
+                        Text { text: "Mở cửa sổ mới"; font.family: "Inter"; font.pixelSize: 11; color: Colors.m3onSurface; Layout.fillWidth: true }
+                    }
+                    MouseArea {
+                        id: actNewHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (dockWin.ctxApp) dockWin.activateOrLaunch(dockWin.ctxApp, true)
+                        }
+                    }
+                }
+
+                // Pin / Unpin
+                Rectangle {
+                    Layout.fillWidth: true; height: 28; radius: 10
+                    color: actPinHover.containsMouse ? Colors.accentSoft : "transparent"
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 8
+                        NerdIcon { glyph: dockWin.ctxApp && dockWin.ctxApp.pinned ? "󰤱" : "󰤰"; size: 12; tint: Colors.primary }
                         Text {
                             text: dockWin.ctxApp && dockWin.ctxApp.pinned ? "Bỏ ghim khỏi Dock" : "Ghim vào Dock"
                             font.family: "Inter"; font.pixelSize: 11; color: Colors.m3onSurface; Layout.fillWidth: true
@@ -840,14 +1110,14 @@ PanelWindow {
                     }
                 }
 
-                // Action: Close Window
+                // Close Window (when running)
                 Rectangle {
                     visible: dockWin.ctxApp !== null && dockWin.ctxApp.running
                     Layout.fillWidth: true; height: 28; radius: 10
                     color: actCloseHover.containsMouse ? Colors.alpha(Colors.error, 0.24) : "transparent"
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 8
-                        Text { text: "󰅖"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; color: Colors.error }
+                        NerdIcon { glyph: "󰅖"; size: 12; tint: Colors.error }
                         Text {
                             text: dockWin.ctxApp && dockWin.ctxApp.windowCount > 1
                                 ? `Đóng cửa sổ (${dockWin.ctxApp.windowCount})`
@@ -869,33 +1139,32 @@ PanelWindow {
 
                 Rectangle { Layout.fillWidth: true; height: 1; color: Colors.glassBorderSubtle }
 
-                // Action: Open Dock Studio
+                // Open Dock Studio
                 Rectangle {
                     Layout.fillWidth: true; height: 28; radius: 10
-                    color: actStudioHover.containsMouse ? Colors.alpha(Colors.primary, 0.22) : "transparent"
+                    color: actStudioHover.containsMouse ? Colors.accentSoft : "transparent"
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 8
-                        Text { text: "󱂬"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; color: Colors.primary }
+                        NerdIcon { glyph: "󱂬"; size: 12; tint: Colors.primary }
                         Text { text: "Cấu hình Dock Studio"; font.family: "Inter"; font.pixelSize: 11; color: Colors.m3onSurface; Layout.fillWidth: true }
                     }
                     MouseArea {
                         id: actStudioHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            dockWin.closeContextMenu()
-                            Store.toggleDockStudio()
-                        }
+                        onClicked: { dockWin.closeContextMenu(); Store.toggleDockStudio() }
                     }
                 }
             }
         }
     }
 
-    // Main interactive dock container
+    // =========================================================================
+    // MAIN INTERACTIVE DOCK BOUNDS
+    // =========================================================================
     Item {
         id: dockInteractiveBounds
         z: 10
 
-        readonly property real slideDist: dockWin.barThickness + dockWin.edgeMargin + 40
+        readonly property real slideDist: dockWin.barThickness + dockWin.edgeMargin + 44
         opacity: Math.max(0.0, Math.min(1.0, dockWin.revealAnim * 1.15))
 
         transform: Translate {
@@ -934,25 +1203,21 @@ PanelWindow {
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.RightButton
-            onEntered: {
-                dockWin.dockHovered = true
-                dockWin.touchHover()
-            }
+            onEntered: { dockWin.dockHovered = true; dockWin.touchHover() }
             onExited: {
                 dockWin.dockHovered = false
                 dockWin.stripHovered = false
                 dockWin.hoveredAppIdx = -1
                 dockWin.hoveredLabel = ""
+                dockWin.hoveredSublabel = ""
+                dockWin.hoveredRunning = false
                 dockWin.scheduleHideGrace()
             }
             onClicked: mouse => {
-                if (mouse.button === Qt.RightButton) {
-                    Store.toggleDockStudio()
-                }
+                if (mouse.button === Qt.RightButton) Store.toggleDockStudio()
             }
         }
 
-        // Inner Container holding specific preset styles
         Item {
             id: dockInnerContainer
             anchors.fill: dockWin.isTaskbar ? parent : undefined
@@ -964,7 +1229,9 @@ PanelWindow {
                 ? islandsLayout.implicitHeight
                 : (dockWin.isTaskbar ? dockWin.barThickness : unifiedCapsule.implicitHeight)
 
-            // 1. DYNAMIC ISLANDS (3 SPLIT FLOATING CAPSULES)
+            // -----------------------------------------------------------------
+            // 1. DYNAMIC ISLANDS (3 SEPARATED FLOATING OBSIDIAN PODS)
+            // -----------------------------------------------------------------
             GridLayout {
                 id: islandsLayout
                 visible: dockWin.isIsland
@@ -975,14 +1242,12 @@ PanelWindow {
                 rowSpacing: 10
                 columnSpacing: 10
 
-                // Pod 1: DeepSeek Mascot + Launcher Trigger
-                Rectangle {
-                    implicitWidth: dockWin.isVertical ? dockWin.barThickness : (pod1Row.implicitWidth + 16)
-                    implicitHeight: dockWin.isVertical ? (pod1Row.implicitHeight + 16) : dockWin.barThickness
-                    radius: dockWin.cornerRadius
-                    color: dockWin.shellBg
-                    border.width: 1
-                    border.color: dockWin.shellBorder
+                // Island Pod 1: Mascot + Hero 24K Gold Caduceus Crown
+                Item {
+                    implicitWidth: dockWin.isVertical ? dockWin.barThickness : (pod1Row.implicitWidth + 18)
+                    implicitHeight: dockWin.isVertical ? (pod1Row.implicitHeight + 18) : dockWin.barThickness
+
+                    ObsidianShellFrame { anchors.fill: parent }
 
                     GridLayout {
                         id: pod1Row
@@ -990,46 +1255,33 @@ PanelWindow {
                         flow: dockWin.isVertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
                         rows: dockWin.isVertical ? -1 : 1
                         columns: dockWin.isVertical ? 1 : -1
-                        rowSpacing: 6
-                        columnSpacing: 6
+                        rowSpacing: 8
+                        columnSpacing: 8
 
-                        MascotPod {
-                            visible: Store.dockShowMascot
-                        }
-
-                        DockUtilBtn {
-                            iconText: "◆"
-                            tipText: "App Launcher (Super+Space)"
-                            activeState: Store.launcherOpen
-                            onTriggered: Store.toggleLauncher()
-                        }
+                        MascotPod { visible: Store.dockShowMascot }
+                        CaduceusCrownBtn {}
                     }
                 }
 
-                // Pod 2: Core Apps Strip
-                Rectangle {
-                    implicitWidth: dockWin.isVertical ? dockWin.barThickness : (islandAppStrip.implicitWidth + dockWin.padMain * 2 + 10)
-                    implicitHeight: dockWin.isVertical ? (islandAppStrip.implicitHeight + dockWin.padMain * 2 + 10) : dockWin.barThickness
-                    radius: dockWin.cornerRadius
-                    color: dockWin.shellBg
-                    border.width: 1
-                    border.color: dockWin.shellBorder
+                // Island Pod 2: Main App Strip
+                Item {
+                    implicitWidth: dockWin.isVertical ? dockWin.barThickness : (islandAppStrip.implicitWidth + dockWin.padMain * 2 + 12)
+                    implicitHeight: dockWin.isVertical ? (islandAppStrip.implicitHeight + dockWin.padMain * 2 + 12) : dockWin.barThickness
 
+                    ObsidianShellFrame { anchors.fill: parent }
                     AppStrip {
                         id: islandAppStrip
                         anchors.centerIn: parent
                     }
                 }
 
-                // Pod 3: Media & Quick Tools
-                Rectangle {
+                // Island Pod 3: Media + Utilities + Mini Clock
+                Item {
                     visible: Store.dockShowUtils || dockWin.isMediaPlaying
-                    implicitWidth: dockWin.isVertical ? dockWin.barThickness : (pod3Row.implicitWidth + 16)
-                    implicitHeight: dockWin.isVertical ? (pod3Row.implicitHeight + 16) : dockWin.barThickness
-                    radius: dockWin.cornerRadius
-                    color: dockWin.shellBg
-                    border.width: 1
-                    border.color: dockWin.shellBorder
+                    implicitWidth: dockWin.isVertical ? dockWin.barThickness : (pod3Row.implicitWidth + 18)
+                    implicitHeight: dockWin.isVertical ? (pod3Row.implicitHeight + 18) : dockWin.barThickness
+
+                    ObsidianShellFrame { anchors.fill: parent }
 
                     GridLayout {
                         id: pod3Row
@@ -1037,22 +1289,24 @@ PanelWindow {
                         flow: dockWin.isVertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
                         rows: dockWin.isVertical ? -1 : 1
                         columns: dockWin.isVertical ? 1 : -1
-                        rowSpacing: 6
-                        columnSpacing: 6
+                        rowSpacing: 7
+                        columnSpacing: 7
 
                         DockUtilBtn {
                             visible: dockWin.activePlayer !== null
                             iconText: dockWin.isMediaPlaying ? "󰏤" : "󰐊"
-                            tipText: dockWin.activePlayer?.trackTitle || "Media Play/Pause"
+                            tipText: dockWin.isMediaPlaying ? "Tạm dừng nhạc" : "Phát nhạc"
+                            subTip: dockWin.activePlayer?.trackTitle || ""
                             activeState: dockWin.isMediaPlaying
-                            accentColor: Colors.tertiary
+                            accentColor: dockWin.goldRim
                             onTriggered: dockWin.activePlayer?.togglePlaying()
                         }
 
                         DockUtilBtn {
                             visible: Store.dockShowUtils
                             iconText: "󰸉"
-                            tipText: "Wallpaper Picker (Super+B)"
+                            tipText: "Wallpaper Picker"
+                            subTip: "Super + W"
                             activeState: Store.wallpaperOpen
                             onTriggered: Store.toggleWallpaper()
                         }
@@ -1060,9 +1314,10 @@ PanelWindow {
                         DockUtilBtn {
                             visible: Store.dockShowUtils
                             iconText: "󱂬"
-                            tipText: "Dock Studio (Super+Shift+B)"
+                            tipText: "Dock Studio"
+                            subTip: "Chuột phải để đổi Style"
                             activeState: Store.dockStudioOpen
-                            accentColor: Colors.tertiary
+                            accentColor: dockWin.goldRim
                             onTriggered: mouse => {
                                 if (mouse.button === Qt.RightButton) Store.cycleDockStyle()
                                 else Store.toggleDockStudio()
@@ -1072,54 +1327,66 @@ PanelWindow {
                 }
             }
 
-            // 2. FULL-WIDTH MODERN GLASS TASKBAR
+            // -----------------------------------------------------------------
+            // 2. FULL-WIDTH OBSIDIAN GLASS TASKBAR
+            // -----------------------------------------------------------------
             Rectangle {
                 id: taskbarShell
                 visible: dockWin.isTaskbar
                 anchors.fill: parent
                 radius: 0
-                color: dockWin.shellBg
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: dockWin.obsidianTop }
+                    GradientStop { position: 1.0; color: dockWin.obsidianBot }
+                }
 
+                // Hairline glass top border
                 Rectangle {
-                    anchors.top: dockWin.isBottom ? parent.top : (dockWin.isVertical ? parent.top : undefined)
+                    anchors.top: dockWin.isBottom || dockWin.isVertical ? parent.top : undefined
                     anchors.bottom: dockWin.isVertical ? parent.bottom : undefined
-                    anchors.left: dockWin.isBottom ? parent.left : (dockWin.isRight ? parent.left : undefined)
-                    anchors.right: dockWin.isBottom ? parent.right : (dockWin.isLeft ? parent.right : undefined)
+                    anchors.left: dockWin.isBottom || dockWin.isRight ? parent.left : undefined
+                    anchors.right: dockWin.isBottom || dockWin.isLeft ? parent.right : undefined
                     height: dockWin.isBottom ? 1 : parent.height
                     width: dockWin.isVertical ? 1 : parent.width
-                    color: Colors.glassBorder
+                    gradient: Gradient {
+                        orientation: dockWin.isVertical ? Gradient.Vertical : Gradient.Horizontal
+                        GradientStop { position: 0.0; color: Colors.glassBorder }
+                        GradientStop { position: 0.5; color: dockWin.goldRimSoft }
+                        GradientStop { position: 1.0; color: Colors.glassBorder }
+                    }
                 }
 
-                // Left: DeepSeek Mascot + Start
+                // Left Group (or top on vertical)
                 RowLayout {
                     anchors.left: parent.left
-                    anchors.leftMargin: 14
+                    anchors.leftMargin: 16
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
+                    spacing: 10
+                    visible: !dockWin.isVertical
 
-                    MascotPod {
-                        visible: Store.dockShowMascot
-                    }
-
-                    DockUtilBtn {
-                        iconText: "◆"
-                        tipText: "Start / Spotlight"
-                        activeState: Store.launcherOpen
-                        onTriggered: Store.toggleLauncher()
-                    }
+                    CaduceusCrownBtn { labeled: true; tipText: "Vela Apps" }
+                    MascotPod { visible: Store.dockShowMascot }
                 }
 
-                // Center: App Strip
-                AppStrip {
-                    anchors.centerIn: parent
-                }
+                AppStrip { anchors.centerIn: parent }
 
-                // Right: Utils & Clock
+                // Right Group: Utils + Telemetry Clock Pill
                 RowLayout {
                     anchors.right: parent.right
-                    anchors.rightMargin: 14
+                    anchors.rightMargin: 16
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
+                    visible: !dockWin.isVertical
+
+                    DockUtilBtn {
+                        visible: dockWin.activePlayer !== null
+                        iconText: dockWin.isMediaPlaying ? "󰏤" : "󰐊"
+                        tipText: dockWin.isMediaPlaying ? "Tạm dừng nhạc" : "Phát nhạc"
+                        subTip: dockWin.activePlayer?.trackTitle || ""
+                        activeState: dockWin.isMediaPlaying
+                        accentColor: dockWin.goldRim
+                        onTriggered: dockWin.activePlayer?.togglePlaying()
+                    }
 
                     DockUtilBtn {
                         visible: Store.dockShowUtils
@@ -1134,97 +1401,56 @@ PanelWindow {
                         iconText: "󱂬"
                         tipText: "Dock Studio"
                         activeState: Store.dockStudioOpen
+                        accentColor: dockWin.goldRim
                         onTriggered: Store.toggleDockStudio()
                     }
 
                     Rectangle {
-                        width: tbClock.implicitWidth + 18
-                        height: 28
-                        radius: 14
-                        color: Colors.glassHighlight
-                        Text {
+                        width: tbClock.implicitWidth + 20
+                        height: 30
+                        radius: 15
+                        color: tbClockHover.containsMouse ? Colors.glassCardHover : Colors.glassCard
+                        border.width: 1
+                        border.color: dockWin.goldRimSoft
+                        Row {
                             id: tbClock
                             anchors.centerIn: parent
-                            text: dockWin.dockClock
-                            font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 11
-                            font.bold: true
-                            color: Colors.m3onSurface
+                            spacing: 6
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 5; height: 5; radius: 3
+                                color: dockWin.goldRim
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: dockWin.dockClock
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.pixelSize: 11
+                                font.bold: true
+                                color: Colors.m3onSurface
+                            }
                         }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: Store.toggleDeck()
-                        }
+                        MouseArea { id: tbClockHover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Store.toggleDeck() }
                     }
                 }
             }
 
-            // 3. UNIFIED FLOATING CAPSULE (PRISM, MACOS, CYBER, MINIMAL, AURA, ARCHBAR)
-            Rectangle {
+            // -----------------------------------------------------------------
+            // 3. UNIFIED FLOATING CAPSULE (Prism, macOS, Cyber, Minimal, Aura, Archbar)
+            // -----------------------------------------------------------------
+            Item {
                 id: unifiedCapsule
                 visible: !dockWin.isIsland && !dockWin.isTaskbar
                 anchors.centerIn: parent
                 implicitWidth: dockWin.isVertical
                     ? dockWin.barThickness
-                    : (unifiedFlow.implicitWidth + dockWin.padMain * 2 + (dockWin.isMinimal ? 6 : 14))
+                    : (unifiedFlow.implicitWidth + dockWin.padMain * 2 + (dockWin.isMinimal ? 8 : 16))
                 implicitHeight: dockWin.isVertical
-                    ? (unifiedFlow.implicitHeight + dockWin.padMain * 2 + (dockWin.isMinimal ? 6 : 14))
+                    ? (unifiedFlow.implicitHeight + dockWin.padMain * 2 + (dockWin.isMinimal ? 8 : 16))
                     : dockWin.barThickness
-                radius: dockWin.cornerRadius
-                color: dockWin.shellBg
-                border.width: dockWin.isCyber ? 1.5 : 1
-                border.color: dockWin.shellBorder
 
-                Behavior on radius { NumberAnimation { duration: 200; easing.type: Easing.OutQuint } }
-                Behavior on color { ColorAnimation { duration: 180 } }
-                Behavior on border.color { ColorAnimation { duration: 180 } }
+                ObsidianShellFrame { anchors.fill: parent }
 
-                // PRISM: Top Iridescent Specular Shimmer Line
-                Rectangle {
-                    visible: dockWin.isPrism && !dockWin.isVertical
-                    anchors.top: parent.top
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.max(30, parent.width - dockWin.cornerRadius * 1.8)
-                    height: 1.5
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.25; color: Colors.alpha(Colors.primary, 0.75) }
-                        GradientStop { position: 0.75; color: Colors.alpha(Colors.tertiary, 0.75) }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
-                }
-
-                // MACOS LIQUID GLASS: Soft Inner Glass Bevel Reflection
-                Rectangle {
-                    visible: dockWin.isMacos
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    radius: Math.max(0, parent.radius - 1)
-                    color: "transparent"
-                    border.width: 1
-                    border.color: Colors.alpha(Colors.m3onSurface, 0.14)
-                }
-
-                // CYBER NEON HUD: Glowing Laser Edge
-                Rectangle {
-                    visible: dockWin.isCyber
-                    anchors.bottom: dockWin.isBottom ? parent.bottom : undefined
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    height: 2
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: Colors.primary }
-                        GradientStop { position: 0.5; color: Colors.tertiary }
-                        GradientStop { position: 1.0; color: Colors.primary }
-                    }
-                }
-
-                // Capsule Content Layout
                 GridLayout {
                     id: unifiedFlow
                     anchors.centerIn: parent
@@ -1234,46 +1460,68 @@ PanelWindow {
                     rowSpacing: dockWin.isMinimal ? 6 : 9
                     columnSpacing: dockWin.isMinimal ? 6 : 9
 
-                    // DeepSeek Mascot (Dancing Chibi)
-                    MascotPod {
-                        visible: Store.dockShowMascot && !dockWin.isMinimal
-                    }
-
-                    // Launcher Button
-                    DockUtilBtn {
-                        visible: Store.dockShowUtils && !dockWin.isMinimal && !dockWin.isArchbar
-                        iconText: "◆"
-                        tipText: "App Launcher (Super+Space)"
-                        activeState: Store.launcherOpen
-                        onTriggered: Store.toggleLauncher()
-                    }
-
-                    // Subtle Divider
+                    // Archbar Workspace Pill
                     Rectangle {
-                        visible: (Store.dockShowMascot || Store.dockShowUtils) && !dockWin.isMinimal
+                        visible: dockWin.isArchbar
                         Layout.alignment: Qt.AlignCenter
-                        width: dockWin.isVertical ? Math.round(dockWin.iconBase * 0.55) : 1
-                        height: dockWin.isVertical ? 1 : Math.round(dockWin.iconBase * 0.55)
-                        color: dockWin.isCyber ? Colors.alpha(Colors.primary, 0.40) : Colors.glassBorderSubtle
+                        width: wsLbl.implicitWidth + 14
+                        height: 26
+                        radius: 8
+                        color: "#11141C"
+                        border.width: 1
+                        border.color: dockWin.goldRimSoft
+                        Text {
+                            id: wsLbl
+                            anchors.centerIn: parent
+                            text: `WS ${dockWin.activeWsId}`
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 10
+                            font.bold: true
+                            color: "#FFE57F"
+                        }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Store.toggleLayout() }
                     }
 
-                    // Core Pinned & Running Apps Strip
+                    MascotPod { visible: Store.dockShowMascot && !dockWin.isMinimal }
+
+                    CaduceusCrownBtn {
+                        visible: Store.dockShowUtils || !dockWin.isMinimal
+                    }
+
+                    // Gold-platinum vertical/horizontal hairline separator
+                    Rectangle {
+                        visible: (Store.dockShowMascot || Store.dockShowUtils || dockWin.isArchbar || !dockWin.isMinimal)
+                        Layout.alignment: Qt.AlignCenter
+                        width: dockWin.isVertical ? Math.round(dockWin.iconBase * 0.56) : 1
+                        height: dockWin.isVertical ? 1 : Math.round(dockWin.iconBase * 0.56)
+                        color: dockWin.isCyber ? dockWin.goldRimSoft : Colors.glassBorderSubtle
+                    }
+
                     AppStrip {}
 
-                    // Trailing Divider
                     Rectangle {
-                        visible: Store.dockShowUtils && !dockWin.isMinimal
+                        visible: (Store.dockShowUtils || dockWin.isMediaPlaying) && !dockWin.isMinimal
                         Layout.alignment: Qt.AlignCenter
-                        width: dockWin.isVertical ? Math.round(dockWin.iconBase * 0.55) : 1
-                        height: dockWin.isVertical ? 1 : Math.round(dockWin.iconBase * 0.55)
-                        color: dockWin.isCyber ? Colors.alpha(Colors.primary, 0.40) : Colors.glassBorderSubtle
+                        width: dockWin.isVertical ? Math.round(dockWin.iconBase * 0.56) : 1
+                        height: dockWin.isVertical ? 1 : Math.round(dockWin.iconBase * 0.56)
+                        color: dockWin.isCyber ? dockWin.goldRimSoft : Colors.glassBorderSubtle
                     }
 
-                    // Quick Utilities
+                    DockUtilBtn {
+                        visible: dockWin.activePlayer !== null && !dockWin.isMinimal
+                        iconText: dockWin.isMediaPlaying ? "󰏤" : "󰐊"
+                        tipText: dockWin.isMediaPlaying ? "Tạm dừng nhạc" : "Phát nhạc"
+                        subTip: dockWin.activePlayer?.trackTitle || ""
+                        activeState: dockWin.isMediaPlaying
+                        accentColor: dockWin.goldRim
+                        onTriggered: dockWin.activePlayer?.togglePlaying()
+                    }
+
                     DockUtilBtn {
                         visible: Store.dockShowUtils && !dockWin.isMinimal
                         iconText: "󰸉"
-                        tipText: "Wallpaper Picker (Super+B)"
+                        tipText: "Wallpaper Picker"
+                        subTip: "Super + W"
                         activeState: Store.wallpaperOpen
                         onTriggered: Store.toggleWallpaper()
                     }
@@ -1281,9 +1529,10 @@ PanelWindow {
                     DockUtilBtn {
                         visible: Store.dockShowUtils && !dockWin.isMinimal
                         iconText: "󱂬"
-                        tipText: "Dock Studio (Super+Shift+B)"
+                        tipText: "Dock Studio"
+                        subTip: "Chuột phải đổi Style · Super + Shift + B"
                         activeState: Store.dockStudioOpen
-                        accentColor: Colors.tertiary
+                        accentColor: dockWin.goldRim
                         onTriggered: mouse => {
                             if (mouse.button === Qt.RightButton) Store.cycleDockStyle()
                             else Store.toggleDockStudio()

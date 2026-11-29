@@ -27,8 +27,8 @@ Singleton {
     property var clipboardItems: []
     property var keybinds: []
 
-    // Live Cava 12-bar spectrum (0..100)
-    property var cavaBars: [4, 8, 12, 16, 20, 14, 18, 10, 14, 8, 6, 4]
+    // Live Cava 24-bar high-FPS spectrum (0..100)
+    property var cavaBars: [4, 7, 11, 15, 19, 14, 18, 12, 16, 10, 8, 6, 8, 12, 16, 20, 14, 18, 12, 10, 7, 5, 4, 4]
     property bool cavaRunning: {
         const players = Mpris.players.values
         if (players) {
@@ -83,14 +83,24 @@ Singleton {
     property string currentScheme: "scheme-tonal-spot"
     property string currentMode: "dark"
 
+    readonly property var matugenSchemes: [
+        { id: "scheme-tonal-spot",  label: "Tonal Spot",  desc: "Cân bằng tinh tế",       dots: ["#a8c7fa", "#c2e7ff", "#d3e3fd"] },
+        { id: "scheme-expressive",  label: "Expressive",  desc: "Tương phản nghệ thuật",  dots: ["#d0bcff", "#f2b8b5", "#a8dab5"] },
+        { id: "scheme-fidelity",    label: "Fidelity",    desc: "Sát màu ảnh gốc",        dots: ["#9ecaff", "#f7bd87", "#b8c8da"] },
+        { id: "scheme-vibrant",     label: "Vibrant",     desc: "Rực rỡ sống động",       dots: ["#7bdff2", "#f2b5d4", "#eff7f6"] },
+        { id: "scheme-fruit-salad", label: "Fruit Salad", desc: "Tươi trẻ đa sắc",        dots: ["#ffadad", "#ffd6a5", "#9bf6ff"] },
+        { id: "scheme-rainbow",     label: "Rainbow",     desc: "Quang phổ pha lê",       dots: ["#8ecae6", "#ffb703", "#fb8500"] },
+        { id: "scheme-monochrome",  label: "Monochrome",  desc: "Obsidian Bạch Kim",      dots: ["#ffffff", "#c6c6c6", "#5e5e5e"] }
+    ]
+
     // App Launcher index
     property var apps: []
 
     // Live Rice & Hyprland Tuning state (persisted via vela-ctl)
     property bool blurEnabled: true
-    property int blurSize: 7
+    property int blurSize: 8
     property int blurPasses: 3
-    property int termOpacity: 68
+    property int termOpacity: 72
     property int rounding: 18
     property int gapsIn: 6
     property int gapsOut: 14
@@ -103,9 +113,10 @@ Singleton {
     property bool motionBlurEnabled: false
     property int slideshowMins: 0
 
-    // Dock Suite Configuration (6 Presets + Live Tuning, persisted via vela-ctl)
+    // Dock Suite Configuration (8 Presets + Live Tuning, persisted via vela-ctl)
     property bool dockEnabled: true
-    property string dockStyle: "prism"          // "prism" | "macos" | "island" | "cyber" | "taskbar" | "minimal"
+    property bool dockScreenshotHidden: false
+    property string dockStyle: "prism"          // "prism" | "macos" | "island" | "cyber" | "taskbar" | "minimal" | "aura" | "archbar"
     property string dockPosition: "bottom"      // "bottom" | "left" | "right"
     property string dockVisibility: "smart"     // "smart" | "autohide" | "always"
     property string dockIndicator: "pill"       // "pill" | "dot" | "bar" | "glow" | "ring"
@@ -119,13 +130,14 @@ Singleton {
     property bool dockShowRunning: true
     property bool dockShowUtils: true
     property bool dockShowMascot: true
+    property string dockMascotSkin: "deepseek"  // "deepseek" | "luffy" | "waguri"
     property var dockPinned: ["kitty", "firefox", "org.kde.dolphin", "btop", "pavucontrol"]
 
     readonly property var dockPresets: [
         {
             id: "prism",
             name: "Nocturne Prism",
-            badge: "Vela Signature",
+            badge: "Signature",
             desc: "Kính obsidian nổi với viền ánh sáng prism & pill động",
             defaults: {
                 dock_style: "prism", dock_indicator: "pill", dock_icon_size: 44,
@@ -170,7 +182,7 @@ Singleton {
             id: "taskbar",
             name: "Glass Taskbar",
             badge: "Full Width",
-            desc: "Thanh tác vụ tràn cạnh kiểu Win11 hiện đại + Workspace & Clock",
+            desc: "Thanh tác vụ tràn cạnh kiểu Win11 hiện đại + Clock",
             defaults: {
                 dock_style: "taskbar", dock_indicator: "bar", dock_icon_size: 38,
                 dock_magnify: false, dock_mag_scale: 118, dock_opacity: 82,
@@ -203,7 +215,7 @@ Singleton {
             id: "archbar",
             name: "Arch Tiling Strip",
             badge: "Power User",
-            desc: "Thanh gọn gàng kèm Workspace & khung viền sáng chuẩn dân Hyprland",
+            desc: "Thanh gọn gàng kèm khung viền sáng chuẩn dân Hyprland",
             defaults: {
                 dock_style: "archbar", dock_indicator: "ring", dock_icon_size: 38,
                 dock_magnify: false, dock_mag_scale: 115, dock_opacity: 84,
@@ -307,7 +319,6 @@ Singleton {
         }
     }
 
-    // Automatic Wallpaper Slideshow Timer
     Timer {
         id: slideshowTimer
         interval: Math.max(1, root.slideshowMins) * 60000
@@ -316,7 +327,6 @@ Singleton {
         onTriggered: root.randomWallpaper()
     }
 
-    // Live Cava Spectrum Process (only runs when media plays or Deck mixer is open)
     Process {
         id: cavaProc
         command: ["bash", "-lc", "~/.local/bin/vela-cava"]
@@ -327,7 +337,7 @@ Singleton {
                 if (!raw) return
                 const parts = raw.split(";")
                 const bars = []
-                for (let i = 0; i < 12; i++) {
+                for (let i = 0; i < 24; i++) {
                     const v = i < parts.length ? parseInt(parts[i], 10) : 0
                     bars.push(isNaN(v) ? 0 : Math.max(0, Math.min(100, v)))
                 }
@@ -354,7 +364,6 @@ Singleton {
         }
     }
 
-    // Notification history helpers
     function pushNotification(appName, summary, body, critical) {
         const now = Qt.formatDateTime(new Date(), "HH:mm")
         const entry = {
@@ -435,6 +444,7 @@ Singleton {
         if (next) {
             refreshTelemetry()
             refreshTuning()
+            refreshWallpapers()
         }
     }
 
@@ -550,6 +560,7 @@ Singleton {
         dockShowRunning = true
         dockShowUtils = true
         dockShowMascot = true
+        dockMascotSkin = "deepseek"
         dockPinned = ["kitty", "firefox", "org.kde.dolphin", "btop", "pavucontrol"]
         runCmd("~/.local/bin/vela-ctl dock-reset")
     }
@@ -926,6 +937,7 @@ Singleton {
         else if (key === "dock_show_running") dockShowRunning = Boolean(val)
         else if (key === "dock_show_utils") dockShowUtils = Boolean(val)
         else if (key === "dock_show_mascot") dockShowMascot = Boolean(val)
+        else if (key === "dock_mascot_skin") dockMascotSkin = String(val)
         runCmd(`~/.local/bin/vela-ctl set ${key} ${val}`)
     }
 
@@ -1113,9 +1125,9 @@ Singleton {
                 try {
                     const c = JSON.parse(data)
                     root.blurEnabled = c.blur_enabled ?? true
-                    root.blurSize = c.blur_size ?? 7
+                    root.blurSize = c.blur_size ?? 8
                     root.blurPasses = c.blur_passes ?? 3
-                    root.termOpacity = c.term_opacity ?? 68
+                    root.termOpacity = c.term_opacity ?? 72
                     root.rounding = c.rounding ?? 18
                     root.gapsIn = c.gaps_in ?? 6
                     root.gapsOut = c.gaps_out ?? 14
@@ -1143,6 +1155,7 @@ Singleton {
                     if (c.dock_show_running !== undefined) root.dockShowRunning = Boolean(c.dock_show_running)
                     if (c.dock_show_utils !== undefined) root.dockShowUtils = Boolean(c.dock_show_utils)
                     if (c.dock_show_mascot !== undefined) root.dockShowMascot = Boolean(c.dock_show_mascot)
+                    if (c.dock_mascot_skin) root.dockMascotSkin = String(c.dock_mascot_skin)
                     if (Array.isArray(c.dock_pinned)) root.dockPinned = c.dock_pinned
                 } catch (e) {}
             }

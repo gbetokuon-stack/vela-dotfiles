@@ -18,8 +18,7 @@ ShellRoot {
     OsdOverlay {}
     NotifPopups {}
 
-    // Quickshell 0.3: prepare heavy overlays in spare frame time so the shell
-    // appears instantly. Windows are reused synchronously on config reload.
+    // Quickshell 0.3: prepare overlays in spare frame time for zero-latency open
     LazyLoader { loading: true; DockStudio {} }
     LazyLoader { loading: true; CommandDeck {} }
     LazyLoader { loading: true; WallpaperPicker {} }
@@ -30,7 +29,6 @@ ShellRoot {
     LazyLoader { loading: true; LayoutOverlay {} }
     LazyLoader { loading: true; PowerMenu {} }
 
-    // Quickshell 0.3: keep overlays open across a QML config reload (handy while tuning)
     PersistentProperties {
         id: velaOverlayPersist
         reloadableId: "vela-overlays"
@@ -78,7 +76,7 @@ ShellRoot {
     IpcHandler {
         target: "settings"
         function toggle(): void { Store.toggleSettings() }
-        function open(): void   { Store.closeAllOverlays(); Store.settingsOpen = true; Store.refreshTuning(); Store.refreshTelemetry() }
+        function open(): void   { Store.closeAllOverlays(); Store.settingsOpen = true; Store.refreshTuning(); Store.refreshTelemetry(); Store.refreshWallpapers() }
         function close(): void  { Store.settingsOpen = false }
     }
 
@@ -129,5 +127,8 @@ ShellRoot {
         function setStyle(style: string): void { Store.applyDockPreset(style) }
         function setPosition(pos: string): void { Store.setTuning("dock_position", pos) }
         function setVisibility(mode: string): void { Store.setTuning("dock_visibility", mode) }
+        function setMascot(skin: string): void { Store.setTuning("dock_mascot_skin", skin) }
+        function screenshotBegin(): void { Store.dockScreenshotHidden = true }
+        function screenshotEnd(): void   { Store.dockScreenshotHidden = false }
     }
 }

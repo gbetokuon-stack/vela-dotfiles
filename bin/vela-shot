@@ -12,7 +12,14 @@ FILE="$OUT_DIR/vela-$(date +%Y%m%d-%H%M%S).png"
 PREVIEW="/tmp/vela-last-screenshot.png"
 
 if [[ "$MODE" == "full" ]]; then
+    # Hide dock (layer-shell) so it doesn't obstruct/capture in the shot
+    qs -c vela ipc call dock screenshotBegin 2>/dev/null || true
+    restore_dock() { qs -c vela ipc call dock screenshotEnd 2>/dev/null || true; }
+    trap restore_dock EXIT
+    sleep 0.15
     grim "$FILE"
+    restore_dock
+    trap - EXIT
     cp -f "$FILE" "$PREVIEW"
     wl-copy < "$FILE"
     notify-send -a "Vela Capture" -i "$PREVIEW" "Screenshot Saved" "Copied to clipboard · $(basename "$FILE")"
