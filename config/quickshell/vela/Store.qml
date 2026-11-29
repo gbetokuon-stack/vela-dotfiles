@@ -107,7 +107,7 @@ Singleton {
     property bool dockEnabled: true
     property string dockStyle: "prism"          // "prism" | "macos" | "island" | "cyber" | "taskbar" | "minimal"
     property string dockPosition: "bottom"      // "bottom" | "left" | "right"
-    property string dockVisibility: "always"    // "always" | "smart" | "autohide"
+    property string dockVisibility: "smart"     // "smart" | "autohide" | "always"
     property string dockIndicator: "pill"       // "pill" | "dot" | "bar" | "glow" | "ring"
     property int dockIconSize: 44
     property bool dockMagnify: true
@@ -118,6 +118,7 @@ Singleton {
     property bool dockShowLabels: true
     property bool dockShowRunning: true
     property bool dockShowUtils: true
+    property bool dockShowMascot: true
     property var dockPinned: ["kitty", "firefox", "org.kde.dolphin", "btop", "pavucontrol"]
 
     readonly property var dockPresets: [
@@ -537,7 +538,7 @@ Singleton {
         dockEnabled = true
         dockStyle = "prism"
         dockPosition = "bottom"
-        dockVisibility = "always"
+        dockVisibility = "smart"
         dockIndicator = "pill"
         dockIconSize = 44
         dockMagnify = true
@@ -548,6 +549,7 @@ Singleton {
         dockShowLabels = true
         dockShowRunning = true
         dockShowUtils = true
+        dockShowMascot = true
         dockPinned = ["kitty", "firefox", "org.kde.dolphin", "btop", "pavucontrol"]
         runCmd("~/.local/bin/vela-ctl dock-reset")
     }
@@ -923,6 +925,7 @@ Singleton {
         else if (key === "dock_show_labels") dockShowLabels = Boolean(val)
         else if (key === "dock_show_running") dockShowRunning = Boolean(val)
         else if (key === "dock_show_utils") dockShowUtils = Boolean(val)
+        else if (key === "dock_show_mascot") dockShowMascot = Boolean(val)
         runCmd(`~/.local/bin/vela-ctl set ${key} ${val}`)
     }
 
@@ -1139,6 +1142,7 @@ Singleton {
                     if (c.dock_show_labels !== undefined) root.dockShowLabels = Boolean(c.dock_show_labels)
                     if (c.dock_show_running !== undefined) root.dockShowRunning = Boolean(c.dock_show_running)
                     if (c.dock_show_utils !== undefined) root.dockShowUtils = Boolean(c.dock_show_utils)
+                    if (c.dock_show_mascot !== undefined) root.dockShowMascot = Boolean(c.dock_show_mascot)
                     if (Array.isArray(c.dock_pinned)) root.dockPinned = c.dock_pinned
                 } catch (e) {}
             }

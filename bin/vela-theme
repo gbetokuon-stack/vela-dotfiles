@@ -166,10 +166,23 @@ fi
 if [[ "$MODE" == "light" ]]; then
     gsettings set org.gnome.desktop.interface color-scheme 'prefer-light' 2>/dev/null || true
     gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3' 2>/dev/null || true
+    kwriteconfig6 --file dolphinrc --group UiSettings --key ColorScheme "BreezeLight" 2>/dev/null || true
+    kwriteconfig6 --file kdeglobals --group General --key ColorScheme "BreezeLight" 2>/dev/null || true
+    kwriteconfig6 --file kdeglobals --group General --key Name "Breeze Light" 2>/dev/null || true
+    if [[ -f "$HOME/.config/Kvantum/kvantum.kvconfig" ]]; then
+        sed -i 's/^theme=.*/theme=KvAdapta/' "$HOME/.config/Kvantum/kvantum.kvconfig" 2>/dev/null || true
+    fi
 else
     gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' 2>/dev/null || true
     gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark' 2>/dev/null || true
+    kwriteconfig6 --file dolphinrc --group UiSettings --key ColorScheme "BreezeDark" 2>/dev/null || true
+    kwriteconfig6 --file kdeglobals --group General --key ColorScheme "BreezeDark" 2>/dev/null || true
+    kwriteconfig6 --file kdeglobals --group General --key Name "Breeze Dark" 2>/dev/null || true
+    if [[ -f "$HOME/.config/Kvantum/kvantum.kvconfig" ]]; then
+        sed -i 's/^theme=.*/theme=KvAdaptaDark/' "$HOME/.config/Kvantum/kvantum.kvconfig" 2>/dev/null || true
+    fi
 fi
+systemctl --user restart plasma-dolphin.service 2>/dev/null || true
 
 # 4. Live reload Hyprland, Kitty, Cava
 if [[ "$NO_RELOAD" -eq 0 ]]; then

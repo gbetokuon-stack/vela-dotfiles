@@ -1,7 +1,29 @@
--- Vela Window & Layer Rules (Hyprland 0.57.2 Lua API)
+-- Lyne & Vela Window & Layer Rules (Hyprland 0.57.2 Lua API)
+
+-- Lyne Quickshell Layer Rules (Dual Kawase Blur + Micro-fade)
+hl.layer_rule({
+    name         = "lyne-attached-blur",
+    match        = { namespace = "^qs_attached$" },
+    blur         = true,
+    ignore_alpha = 0.25,
+    xray         = true,
+})
+
+hl.layer_rule({
+    name         = "lyne-modules-blur",
+    match        = { namespace = "^qs_modules$" },
+    blur         = true,
+    ignore_alpha = 0.25,
+})
+
+hl.layer_rule({
+    name         = "lyne-quickshell-blur",
+    match        = { namespace = "^quickshell.*$" },
+    blur         = true,
+    ignore_alpha = 0.25,
+})
 
 -- Frosted Obsidian Glass Layer Rules for Quickshell Vela & Rofi
--- Overlays drive their own silky 144Hz GPU scale/slide/fade inside QML, so layer_rule uses clean fade (no double-popin stutter)
 hl.layer_rule({
     name         = "vela-bar-blur",
     match        = { namespace = "^vela-bar$" },
@@ -184,6 +206,17 @@ hl.window_rule({
     name    = "opaque-media-browsers",
     match   = { class = "^(firefox|chromium|brave-browser|mpv|vlc|steam_app_.*)$" },
     opacity = "1.0 1.0",
+})
+
+-- Gaming Ultra-Performance Fast Path (Direct Scanout, Zero Compositor Latency, Immediate Tearing)
+hl.window_rule({
+    name      = "steam-games-immediate",
+    match     = { class = "^(steam_app_.*|gamescope)$" },
+    immediate = true,
+    rounding  = 0,
+    no_shadow = true,
+    no_blur   = true,
+    no_wobble = true,
 })
 
 -- 0.57: no wobble for games / fullscreen media so input stays pixel-exact

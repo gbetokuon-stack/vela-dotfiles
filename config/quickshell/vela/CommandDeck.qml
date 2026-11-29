@@ -296,11 +296,12 @@ PanelWindow {
                         GradientStop { position: 0.0; color: Colors.primary }
                         GradientStop { position: 1.0; color: Colors.tertiary }
                     }
-                    Text {
+                    Image {
                         anchors.centerIn: parent
-                        text: "◆"
-                        font.pixelSize: 18
-                        color: Colors.m3onPrimary
+                        width: 34; height: 34
+                        source: Qt.resolvedUrl("assets/deepseek-avatar.png")
+                        fillMode: Image.PreserveAspectCrop
+                        smooth: true
                     }
                 }
 
@@ -336,6 +337,101 @@ PanelWindow {
                     color: Colors.alpha(Colors.error, 0.22)
                     Text { anchors.centerIn: parent; text: "󰐥"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 14; color: Colors.error }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Store.togglePower() }
+                }
+            }
+
+            // Interactive DeepSeek-chan Mascot Banner Card ("No Rice, No Work!")
+            Rectangle {
+                Layout.fillWidth: true
+                height: 72
+                radius: 18
+                color: Colors.glassCard
+                border.width: 1
+                border.color: Colors.glassBorderSubtle
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 12
+
+                    // Animated Character Avatar / Dancing GIF
+                    Rectangle {
+                        width: 52
+                        height: 52
+                        radius: 26
+                        color: Colors.alpha(Colors.primary, 0.22)
+                        border.width: 1.5
+                        border.color: Colors.primary
+
+                        AnimatedImage {
+                            anchors.fill: parent
+                            anchors.margins: 2
+                            source: Qt.resolvedUrl("assets/deepseek-dance.gif")
+                            fillMode: Image.PreserveAspectCrop
+                            playing: true
+                            smooth: true
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+
+                        RowLayout {
+                            spacing: 6
+                            Text {
+                                text: "DeepSeek-chan"
+                                font.family: "Inter"
+                                font.pixelSize: 12
+                                font.weight: Font.Bold
+                                color: Colors.primary
+                            }
+                            Rectangle {
+                                height: 16; width: dscBadge.implicitWidth + 10; radius: 8
+                                color: Colors.alpha(Colors.tertiary, 0.25)
+                                Text {
+                                    id: dscBadge; anchors.centerIn: parent
+                                    text: "COMMUNITY AI"
+                                    font.family: "JetBrainsMono Nerd Font"
+                                    font.pixelSize: 8
+                                    font.bold: true
+                                    color: Colors.tertiary
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: "“No Rice, No Work! More Than a Meme.”"
+                            font.family: "Inter"
+                            font.pixelSize: 10
+                            font.italic: true
+                            color: Colors.m3onSurface
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                    }
+
+                    // Mascot Action Button (Open Settings)
+                    Rectangle {
+                        width: 30; height: 30; radius: 15
+                        color: Colors.glassHighlight
+                        border.width: 1; border.color: Colors.glassBorderSubtle
+                        Text {
+                            anchors.centerIn: parent
+                            text: "󰒓"
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 13
+                            color: Colors.primary
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                Store.deckOpen = false
+                                Store.toggleSettings()
+                            }
+                        }
+                    }
                 }
             }
 

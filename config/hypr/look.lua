@@ -3,9 +3,9 @@ local c = require("colors")
 
 hl.config({
     general = {
-        gaps_in     = 6,
-        gaps_out    = 14,
-        border_size = 2,
+        gaps_in     = 4,
+        gaps_out    = 10,
+        border_size = 1,
         col = {
             active_border   = { colors = { c.primary, c.tertiary }, angle = 35 },
             inactive_border = c.outline_variant,
@@ -13,12 +13,20 @@ hl.config({
         resize_on_border        = true,
         extend_border_grab_area = 16,
         hover_icon_on_border    = true,
-        allow_tearing           = false,
+        allow_tearing           = true,
         layout                  = "dwindle",
     },
 
+    render = {
+        direct_scanout = 2, -- 0.57: fast path bypasses compositor for fullscreen & borderless games
+    },
+
+    xwayland = {
+        force_zero_scaling = true,
+    },
+
     decoration = {
-        rounding         = 18,
+        rounding         = 8,
         rounding_power   = 2.6,
         active_opacity   = 1.0,
         inactive_opacity = 0.96,
@@ -32,7 +40,7 @@ hl.config({
 
         -- Inner glow tinted by Matugen (new in 0.57). Disabled for games via window rules.
         glow = {
-            enabled        = true,
+            enabled        = false,
             color          = c.primary,
             color_inactive = c.outline_variant,
             range          = 14,
@@ -41,7 +49,7 @@ hl.config({
 
         -- Compiz-style springy window deformation (new in 0.57)
         wobble = {
-            enabled   = true,
+            enabled   = false,
             mesh      = 12,
             stiffness = 200,
             damping   = 14,
@@ -67,7 +75,7 @@ hl.config({
         blur = {
             enabled            = true,
             size               = 7,
-            passes             = 3,
+            passes             = 1,
             new_optimizations  = true,
             ignore_opacity     = true,
             xray               = false,

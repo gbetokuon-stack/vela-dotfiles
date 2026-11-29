@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# =============================================================================
+# nrun — Run applications / games on NVIDIA GeForce RTX 4050 dGPU + GameMode
+# =============================================================================
+if [ $# -eq 0 ]; then
+    echo "Cách dùng: nrun <command> [args...]"
+    echo "Ví dụ:     nrun steam"
+    echo "           nrun vkcube"
+    exit 1
+fi
+
+if command -v gamemoderun >/dev/null 2>&1; then
+    exec gamemoderun prime-run "$@"
+else
+    exec prime-run "$@"
+fi

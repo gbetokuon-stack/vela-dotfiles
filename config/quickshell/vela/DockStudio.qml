@@ -667,6 +667,11 @@ PanelWindow {
                                     onToggled: Store.setTuning("dock_magnify", !Store.dockMagnify)
                                 }
                                 ToggleChip {
+                                    label: "Mascot DeepSeek"
+                                    checked: Store.dockShowMascot
+                                    onToggled: Store.setTuning("dock_show_mascot", !Store.dockShowMascot)
+                                }
+                                ToggleChip {
                                     label: "Nhãn Tooltip"
                                     checked: Store.dockShowLabels
                                     onToggled: Store.setTuning("dock_show_labels", !Store.dockShowLabels)

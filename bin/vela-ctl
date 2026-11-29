@@ -35,7 +35,7 @@ DEFAULTS = {
     "dock_enabled": True,
     "dock_style": "prism",          # "prism" | "macos" | "island" | "cyber" | "taskbar" | "minimal"
     "dock_position": "bottom",      # "bottom" | "left" | "right"
-    "dock_visibility": "always",    # "always" | "smart" | "autohide"
+    "dock_visibility": "smart",     # "smart" | "autohide" | "always"
     "dock_indicator": "pill",       # "pill" | "dot" | "bar" | "glow" | "ring"
     "dock_icon_size": 44,           # 32..60 px
     "dock_magnify": True,
@@ -46,6 +46,7 @@ DEFAULTS = {
     "dock_show_labels": True,
     "dock_show_running": True,
     "dock_show_utils": True,
+    "dock_show_mascot": True,
     "dock_pinned": ["kitty", "firefox", "org.kde.dolphin", "btop", "pavucontrol"],
 }
 

@@ -141,12 +141,19 @@ PanelWindow {
                 spacing: 12
 
                 Rectangle {
-                    width: 40; height: 40; radius: 20
+                    width: 44; height: 44; radius: 22
                     gradient: Gradient {
                         GradientStop { position: 0.0; color: Colors.primary }
                         GradientStop { position: 1.0; color: Colors.tertiary }
                     }
-                    Text { anchors.centerIn: parent; text: "󰒓"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 18; color: Colors.m3onPrimary }
+                    Image {
+                        anchors.centerIn: parent
+                        width: 40; height: 40
+                        source: Qt.resolvedUrl("assets/deepseek-avatar.png")
+                        fillMode: Image.PreserveAspectCrop
+                        smooth: true
+                        layer.enabled: true
+                    }
                 }
 
                 ColumnLayout {
@@ -780,7 +787,7 @@ PanelWindow {
             }
 
                     // =================================================================
-                    // 3.5. DOCK SUITE QUICK SELECTOR (6 PRESETS + LIVE STUDIO)
+                    // 3.5. CẤU HÌNH THANH DOCK & DEEPSEEK MASCOT (LIVE SUITE)
                     // =================================================================
                     Rectangle {
                         Layout.fillWidth: true
@@ -793,14 +800,15 @@ PanelWindow {
                         ColumnLayout {
                             id: dockCardCol
                             anchors.fill: parent
-                            anchors.margins: 12
-                            spacing: 10
+                            anchors.margins: 14
+                            spacing: 12
 
+                            // Row 1: Header + Quick Toggles + Studio Button
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: 8
                                 Text {
-                                    text: "󱂬  THANH DOCK ĐA PHONG CÁCH (8 PRESETS)"
+                                    text: "󱂬  CẤU HÌNH THANH DOCK & MASCOT (8 PRESETS)"
                                     font.family: "JetBrainsMono Nerd Font"
                                     font.pixelSize: 10
                                     font.bold: true
@@ -824,6 +832,23 @@ PanelWindow {
                                     }
                                 }
 
+                                // DeepSeek-chan Mascot Toggle
+                                Rectangle {
+                                    height: 26; width: dkMascotTxt.implicitWidth + 18; radius: 13
+                                    color: Store.dockShowMascot ? Colors.alpha(Colors.primary, 0.24) : Colors.glassHighlight
+                                    border.width: 1; border.color: Store.dockShowMascot ? Colors.primary : Colors.glassBorderSubtle
+                                    Text {
+                                        id: dkMascotTxt; anchors.centerIn: parent
+                                        text: Store.dockShowMascot ? "󰮇  Mascot: BẬT" : "󰮇  Mascot: TẮT"
+                                        font.family: "Inter"; font.pixelSize: 10; font.bold: true
+                                        color: Store.dockShowMascot ? Colors.primary : Colors.m3onSurfaceVariant
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                        onClicked: Store.setTuning("dock_show_mascot", !Store.dockShowMascot)
+                                    }
+                                }
+
                                 // Open Live Dock Studio
                                 Rectangle {
                                     height: 26; width: dkStTxt.implicitWidth + 20; radius: 13
@@ -842,6 +867,7 @@ PanelWindow {
                                 }
                             }
 
+                            // Row 2: 8 Presets Chips
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: 6
@@ -868,6 +894,113 @@ PanelWindow {
                                             onClicked: Store.applyDockPreset(modelData.id)
                                         }
                                     }
+                                }
+                            }
+
+                            // Row 3: Position & Visibility Mode Switchers
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 14
+
+                                // Position
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 5
+                                    Text { text: "󰀻  VỊ TRÍ DOCK"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 9; font.bold: true; color: Colors.primary }
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 6
+                                        Repeater {
+                                            model: [
+                                                { id: "bottom", label: "󰘮 Dưới đáy" },
+                                                { id: "left",   label: "󰘬 Bên trái" },
+                                                { id: "right",  label: "󰘭 Bên phải" }
+                                            ]
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                readonly property bool act: Store.dockPosition === modelData.id
+                                                Layout.fillWidth: true; height: 28; radius: 14
+                                                color: act ? Colors.primary : Colors.glassHighlight
+                                                border.width: 1; border.color: act ? Colors.primary : Colors.glassBorderSubtle
+                                                Text {
+                                                    anchors.centerIn: parent; text: modelData.label
+                                                    font.family: "Inter"; font.pixelSize: 10; font.bold: act
+                                                    color: act ? Colors.m3onPrimary : Colors.m3onSurface
+                                                }
+                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Store.setTuning("dock_position", modelData.id) }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Visibility Mode
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 5
+                                    Text { text: "󰈈  CHẾ ĐỘ HIỂN THỊ (NÉ GAME & CỬA SỔ)"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 9; font.bold: true; color: Colors.primary }
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 6
+                                        Repeater {
+                                            model: [
+                                                { id: "smart",    label: "󰘳 Thông minh (Né game)" },
+                                                { id: "autohide", label: "󰘲 Tự động ẩn" },
+                                                { id: "always",   label: "󰘵 Luôn hiện" }
+                                            ]
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                readonly property bool act: Store.dockVisibility === modelData.id
+                                                Layout.fillWidth: true; height: 28; radius: 14
+                                                color: act ? Colors.tertiary : Colors.glassHighlight
+                                                border.width: 1; border.color: act ? Colors.tertiary : Colors.glassBorderSubtle
+                                                Text {
+                                                    anchors.centerIn: parent; text: modelData.label
+                                                    font.family: "Inter"; font.pixelSize: 10; font.bold: act
+                                                    color: act ? Colors.m3onTertiary : Colors.m3onSurface
+                                                }
+                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Store.setTuning("dock_visibility", modelData.id) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Row 4: Precision Sliders
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                SettingSlider {
+                                    label: "Kích thước icon Dock"
+                                    value: Store.dockIconSize
+                                    minValue: 32; maxValue: 60; suffix: "px"
+                                    onChanged: v => Store.setTuning("dock_icon_size", v)
+                                }
+
+                                SettingSlider {
+                                    label: "Độ phóng to khi di chuột"
+                                    value: Store.dockMagScale
+                                    minValue: 110; maxValue: 165; suffix: "%"
+                                    onChanged: v => Store.setTuning("dock_mag_scale", v)
+                                }
+
+                                SettingSlider {
+                                    label: "Độ mờ kính Dock"
+                                    value: Store.dockOpacity
+                                    minValue: 30; maxValue: 100; suffix: "%"
+                                    onChanged: v => Store.setTuning("dock_opacity", v)
+                                }
+
+                                SettingSlider {
+                                    label: "Bo tròn góc Dock"
+                                    value: Store.dockRadius
+                                    minValue: 0; maxValue: 32; suffix: "px"
+                                    onChanged: v => Store.setTuning("dock_radius", v)
+                                }
+
+                                SettingSlider {
+                                    label: "Khoảng cách lề viền"
+                                    value: Store.dockMargin
+                                    minValue: 0; maxValue: 24; suffix: "px"
+                                    onChanged: v => Store.setTuning("dock_margin", v)
                                 }
                             }
                         }
